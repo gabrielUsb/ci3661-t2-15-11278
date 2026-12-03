@@ -1,100 +1,83 @@
 Problema 1, inciso c
 ====================
 
-Con el hecho prela(ci4721, ma1111) se cierra un ciclo en el grafo:
-ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111.
-Lo probe agregando el hecho en la consola con assertz(prela(ci4721, ma1111))
-y comparando con la base original. Mi version de prelacion_total es:
+Con prela(ci4721, ma1111) se cierra el ciclo ma1111 -> ci2525 -> ci2526 ->
+ci2527 -> ci3725 -> ci4721 -> ma1111. Lo probe en la consola con
+assertz(prela(ci4721, ma1111)).
 
-    prelacion_total(A, B) :- prela(A, B).
-    prelacion_total(A, B) :- prela(A, C), prelacion_total(C, B).
+1. Version original (caso base primero; en la recursiva, prela antes de la
+   llamada recursiva)
 
-1. Version original
+- prelacion_total(ma1111, X): da respuestas sin fin, pero solo repite 8
+  materias (ma1112, ci2525, ci2526, ci2611, ci2527, ci3725, ci4721, ma1111).
+  Nunca salen ci2612, ci2613, ci3641, ci3661 ni ci3825, aunque son
+  alcanzables. El arbol se recorre en profundidad: en prelacion_total(ci2525, X)
+  se prueba primero C = ci2526, que baja por el ciclo hasta ma1111 y repite el
+  arbol completo dentro de si mismo. Esa rama es infinita, asi que el
+  backtracking nunca vuelve a probar C = ci2611, y lo que cuelga de ci2611
+  nunca se visita. Salen respuestas porque en cada nodo el caso base va primero.
+- prelacion_total(ci3661, ma1111): false de inmediato. No hay hechos
+  prela(ci3661, _), asi que las dos clausulas fallan en su primer objetivo: el
+  arbol tiene dos hojas y es finito. Desde ci3661 no se llega al ciclo.
 
-- prelacion_total(ma1111, X): da respuestas sin fin, pero siempre las mismas
-  8 materias en el mismo orden: ma1112, ci2525, ci2526, ci2611, ci2527,
-  ci3725, ci4721, ma1111, y otra vez ma1112, ci2525, ... Nunca aparecen
-  ci2612, ci2613, ci3641, ci3661 ni ci3825, aunque se alcanzan desde ma1111
-  (sin el ciclo si salen).
-  Por que: Prolog recorre el arbol en profundidad y de izquierda a derecha.
-  En el nodo prelacion_total(ci2525, X), la clausula recursiva prueba primero
-  C = ci2526, y por ahi baja a ci2527, ci3725, ci4721 y vuelve a ma1111: el
-  subarbol de prelacion_total(ma1111, X) aparece otra vez dentro de si mismo,
-  asi que esa rama es infinita. Como en cada nodo el caso base va primero,
-  en cada vuelta salen respuestas antes de seguir bajando. Pero el
-  backtracking nunca vuelve a probar C = ci2611 en prelacion_total(ci2525, X),
-  y las materias que solo se alcanzan por ci2611 quedan en ramas a la derecha
-  de una rama infinita: nunca se visitan.
+2. Clausulas invertidas (recursiva primero)
 
-- prelacion_total(ci3661, ma1111): responde false de inmediato, con o sin
-  ciclo.
-  Por que: no hay ningun hecho prela(ci3661, _). El caso base falla, y el
-  recursivo falla en su primer objetivo, prela(ci3661, C). El arbol tiene solo
-  dos hojas que fallan y es finito. El ciclo no influye porque desde ci3661 no
-  se llega a el (ci3661 se alcanza desde el ciclo, pero no al reves).
+- Con ciclo, prelacion_total(ma1111, X) no da ninguna respuesta y termina en
+  "Stack limit (1.0Gb) exceeded": la recursiva baja por el ciclo sin probar
+  nunca el caso base, que es el que produce las respuestas.
+- Con o sin ciclo, prelacion_total(ci3661, ma1111) sigue dando false: las dos
+  clausulas empiezan con prela(ci3661, _), y en un arbol finito el orden no
+  cambia el resultado.
+- Sin ciclo funciona y termina con las mismas 15 respuestas, pero en orden
+  inverso (primero las mas lejanas, como ci4721): cambia el orden de las
+  ramas, no sus hojas.
 
-2. Clausulas invertidas (recursiva primero, base despues)
-
-- Con ciclo, prelacion_total(ma1111, X): no da ninguna respuesta y a los
-  pocos segundos termina con "ERROR: Stack limit (1.0Gb) exceeded".
-  Por que: en cada nodo se prueba primero la clausula recursiva, asi que baja
-  por ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111 -> ...
-  sin llegar nunca al caso base, que es el que produce las respuestas. La rama
-  infinita esta antes que todas las respuestas, y la pila se llena.
-
-- Con ciclo, prelacion_total(ci3661, ma1111): false de inmediato, igual que en
-  la version original. Las dos clausulas empiezan con prela(ci3661, _), que no
-  tiene hechos; si el arbol es finito, el orden de las clausulas no cambia el
-  resultado.
-
-- Sin ciclo: funciona y termina. prelacion_total(ma1111, X) da las mismas 15
-  respuestas que la version original, pero en otro orden: primero las mas
-  lejanas (ci4721, ci3725, ci2527, ...) y al final las directas (ma1112,
-  ci2525). Invertir las clausulas cambia el orden de las ramas del arbol, no
-  sus hojas; sin ciclo el arbol es finito y se recorre entero.
-
-3. Objetivos invertidos en la clausula recursiva:
+3. Objetivos invertidos:
    prelacion_total(A, B) :- prelacion_total(C, B), prela(A, C).
 
-- Sin ciclo, prelacion_total(ma1111, X): da las 15 respuestas, incluidas las
-  indirectas, ordenadas por longitud del camino: primero ma1112 y ci2525,
-  luego ci2526 y ci2611, luego ci2527 y ci2612, etc. Despues de la ultima no
-  termina: al pedir mas con ; se queda buscando y acaba en "Stack limit
-  exceeded".
-  Por que: es recursion por la izquierda. La llamada prelacion_total(C, B) se
-  hace con C y B libres, asi que enumera todos los caminos del grafo, de
-  longitud 1, luego 2, luego 3..., y despues prela(A, C) se queda con los que
-  empiezan en un sucesor de ma1111. Cada nivel de profundidad es finito, por
-  eso las respuestas salen. Pero el programa no sabe que ya no hay caminos
-  mas largos: sigue abriendo llamadas prelacion_total(C', B) cada vez mas
-  profundas, todas con variables libres, sin limite. Es una rama infinita a la
-  derecha de todas las respuestas: las da todas y luego no termina.
+- Es recursion por la izquierda: la llamada recursiva se hace con C libre, asi
+  que genera caminos por longitud (1, 2, 3...) y prela(A, C) filtra despues.
+  Cada nivel es finito, pero siempre se intenta uno mas: el programa no
+  termina ni siquiera sin ciclo.
+- Sin ciclo, prelacion_total(ma1111, X) da las 15 respuestas ordenadas por
+  longitud del camino y luego, al pedir mas con ;, acaba en "Stack limit
+  exceeded". prelacion_total(ci3661, ma1111) da "Stack limit exceeded" en vez
+  de false.
+- Con ciclo, prelacion_total(ma1111, X) da respuestas sin fin, pero a
+  diferencia de la original si aparecen todas las alcanzables: al avanzar por
+  longitud, ninguna queda detras de una rama infinita.
+  prelacion_total(ci3661, ma1111) no termina.
 
-- Sin ciclo, prelacion_total(ci3661, ma1111): no da ninguna respuesta y acaba
-  en "Stack limit exceeded". Deberia responder false, pero la misma rama
-  infinita de llamadas prelacion_total(C, ma1111) cada vez mas profundas no
-  deja que el arbol se termine de recorrer.
+Conclusion: invertir las clausulas solo cambia el orden de las ramas (con
+ciclo empeora: la rama infinita queda antes de toda respuesta). Invertir los
+objetivos crea recursion por la izquierda y rompe la terminacion aun sin
+ciclo. Para terminar con ciclos hace falta llevar los visitados, como en
+cadena_segura (inciso d).
 
-- Con ciclo, prelacion_total(ma1111, X): da respuestas sin fin, pero, a
-  diferencia de la version original, si aparecen todas las alcanzables
-  (ci2612, ci3661, ci3825, ...), porque recorre los caminos por longitud:
-  todos los de longitud 1, luego todos los de longitud 2, etc. Cada nivel es
-  finito, asi que ninguna materia queda escondida detras de una rama
-  infinita. Despues de las 15 primeras siguen saliendo repetidas (ma1111,
-  ma1112, ci2525, ...) por los caminos que dan vueltas al ciclo.
 
-- Con ciclo, prelacion_total(ci3661, ma1111): no termina. No puede responder
-  true (desde ci3661 no se llega a nada) y se queda buscando caminos cada vez
-  mas largos que terminen en ma1111, que con el ciclo son infinitos.
+Problema 2, inciso c
+====================
 
-Resumen:
-- Invertir las clausulas solo cambia el orden en que se recorren las ramas.
-  Sin ciclo no afecta que termine; con ciclo es peor, porque la rama infinita
-  queda antes que cualquier respuesta.
-- Invertir los objetivos deja la recursion por la izquierda: la llamada
-  recursiva se hace antes de que prela(A, C) ligue C, y el programa deja de
-  terminar incluso sin ciclo. Con el ciclo, en cambio, enumera mejor que la
-  original, porque avanza por longitud de camino.
-- Por eso en mi version el caso base va primero y prela va antes de la
-  recursion. Para que termine con ciclos hace falta llevar las materias
-  visitadas, como en cadena_segura (inciso d).
+- Responde 2 veces (true ; true.), una por nota(kyoko, ma1111, 35) y otra por
+  nota(kyoko, ci3725, 48). Termina en "true." y no en false porque no quedan
+  mas hechos de nota para kyoko.
+- Por que: en aplazado(E) :- nota(E, _, N), N < 50 la materia es anonima, y
+  cada nota menor que 50 es una derivacion distinta en el arbol de busqueda.
+- No es un error: declarativamente la consulta pregunta si existe alguna
+  materia aplazada, y eso es verdad; solo hay dos formas de demostrarlo.
+
+Problema 2, inciso e
+====================
+
+- companeros(madoka, homura) responde true 2 veces porque coinciden en dos
+  materias, ci2613 y ci3661. La materia M no esta en la cabeza de la regla,
+  asi que cada valor de M que sirve es una prueba distinta.
+- Con E1 \== E2 al principio, companeros(madoka, homura) no cambia, porque
+  los atomos ya vienen ligados. Pero companeros(X, Y) pasa de 20 respuestas
+  (todas con X distinto de Y) a 31: las mismas 20 mas 11 pares de un
+  estudiante consigo mismo (X = madoka, Y = madoka; ...), uno por cada hecho
+  cursa.
+- Por que: \== compara sin ligar variables. Al principio, X e Y son dos
+  variables libres distintas, asi que la comparacion tiene exito y despues
+  cursa(X, M) y cursa(Y, M) pueden ligarlas al mismo estudiante. Al final,
+  cursa ya ligo los dos nombres y \== si compara estudiantes.
