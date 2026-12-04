@@ -1,3 +1,11 @@
+Declaracion de uso de IA
+========================
+use gemini para: 
+- El orden de las clausulas y objetivos para evitar recursion por la izquierda y ciclos infinitos en el arbol de busqueda (Problema 1).
+- El efecto de evaluar operadores de identidad sintactica (\== y ==) sobre variables libres frente a variables ya ligadas (Problemas 1, 2 y 3).
+- El comportamiento de las comparaciones aritmeticas (is, >) y la instanciacion de argumentos en distintos modos de uso (+ y -) para explicar 
+por que ciertos predicados fallan o no terminan sin usar cortes (Problema 3).
+
 Problema 1, inciso c
 ====================
 
@@ -81,3 +89,72 @@ Problema 2, inciso e
   variables libres distintas, asi que la comparacion tiene exito y despues
   cursa(X, M) y cursa(Y, M) pueden ligarlas al mismo estudiante. Al final,
   cursa ya ligo los dos nombres y \== si compara estudiantes.
+
+
+Problema 3, inciso c
+====================
+
+D = [1, 5, 1, 1, 2, 7, 8] (carnet 15-11278), CD = [1-1, 5-1, 1-2, 2-1, 7-1, 8-1]
+
+1. comprimir (+,+)
+   ?- comprimir([1, 5, 1, 1, 2, 7, 8], [1-1, 5-1, 1-2, 2-1, 7-1, 8-1]).
+   true ;
+   false.
+   Por que: cuenta las corridas de D con == e is y obtiene CD. En el paso
+   1, 1 queda pendiente la clausula con \==, que al reintentarla con ; falla.
+
+2. comprimir (+,-)
+   ?- comprimir([1, 5, 1, 1, 2, 7, 8], C).
+   C = [1-1, 5-1, 1-2, 2-1, 7-1, 8-1] ;
+   false.
+   Por que: con D ligada, == y \== se excluyen y hay una sola solucion; el
+   false es la misma clausula pendiente del caso 1.
+
+3. comprimir (-,+)
+   ?- comprimir(L, [1-1, 5-1, 1-2, 2-1, 7-1, 8-1]).
+   false.
+   Por que: con L libre, == entre variables distintas siempre falla y solo se
+   abren corridas de cantidad 1, asi que 1-2 nunca se genera. Termina porque
+   cada paso consume un par de CD.
+
+4. comprimir (-,-)
+   ?- comprimir(L, C).
+   L = C, C = [] ;
+   L = [_A], C = [_A-1] ;
+   L = [_A, _B], C = [_A-1, _B-1] ;
+   ... (no termina)
+   Por que: como en 3, == siempre falla; comprimir_aux alterna su caso base
+   (una respuesta) y la clausula con \== (un elemento mas), sin fin.
+
+5. expandir (+,+)
+   ?- expandir([1-1, 5-1, 1-2, 2-1, 7-1, 8-1], [1, 5, 1, 1, 2, 7, 8]).
+   true ;
+   false.
+   Por que: N > 0, repetir y append reconstruyen D. repetir(X, 0, []) deja
+   pendiente su segunda clausula, que al reintentarla falla en N > 0.
+
+6. expandir (+,-)
+   ?- expandir([1-1, 5-1, 1-2, 2-1, 7-1, 8-1], L).
+   L = [1, 5, 1, 1, 2, 7, 8] ;
+   false.
+   Por que: igual que 5; cada N viene ligado, asi que N > 0 e is funcionan.
+
+7. expandir (-,+)
+   ?- expandir(C, [1, 5, 1, 1, 2, 7, 8]).
+   ERROR: Arguments are not sufficiently instantiated
+   Por que: C = [X-N | Resto] deja N libre, y N > 0 con N sin ligar lanza un
+   error de instanciacion (listas.pl:39).
+
+8. expandir (-,-)
+   ?- expandir(C, L).
+   C = L, L = [] ;
+   ERROR: Arguments are not sufficiently instantiated
+   Por que: la primera respuesta es el caso base; con ; entra a la clausula
+   recursiva y da el mismo error que en 7.
+
+Si, se puede, siempre que la lista comprimida sea canonica (sin pares
+consecutivos con el mismo elemento y con N > 0). El mio no lo logra porque
+==, \==, N > 0 e is exigen argumentos ya ligados. Habria que contar sin
+aritmetica sobre variables libres (aritmetica de Peano, o fijar primero la
+forma de la lista por unificacion) y comparar elementos adyacentes solo
+cuando ya esten ligados
